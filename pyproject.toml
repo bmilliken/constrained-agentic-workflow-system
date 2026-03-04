@@ -1,0 +1,27 @@
+[project]
+name = "constrained-agentic-workflow-system"
+version = "0.1.0"
+description = "Constrained, deterministic agentic personal automation system"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dev = [
+    "pre-commit>=3.6.0",
+    "commitizen>=3.27.0",
+    "ruff>=0.8.0",
+]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version_scheme = "semver"
+tag_format = "v$version"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
+ignore = []
