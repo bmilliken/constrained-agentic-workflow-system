@@ -1,0 +1,4 @@
+/data/databases/*
+!/data/databases/README
+/data/documents/*
+!/data/documents/README
