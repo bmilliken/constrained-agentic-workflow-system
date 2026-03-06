@@ -73,18 +73,18 @@ Markdown is never the execution authority.
 
 ### 3. Capability Primitives (Not Task Workflows)
 
-The system exposes **composable primitives** rather than hard-coded task workflows.
+The system exposes **composable primitives** as **tool objects** (see §8): each has a contract, CAPABILITY.md, ON_FAILURE.md, and optionally sub-tools.
 
 **Examples of capability primitives:**
 
-- `search(source, query)`
+- `search(source, query)` — with sub-tools such as notes search, email search
 - `extract_structured_data(schema, text)`
 - `resolve_ambiguity(options)`
 - `create_calendar_event(fields)`
 - `update_note(fields)`
 - `draft_email(context)`
 
-The planner composes these primitives to achieve goals.
+The planner composes these primitives to achieve goals. Each tool’s contract defines what must be verified (requirements); a verifier produces booleans from the tool output so the orchestrator can enforce success and failure policy.
 
 This avoids building rigid domain-specific mega-workflows.
 
@@ -96,13 +96,13 @@ Each step is executed sequentially.
 
 **Execution process:**
 
-1. Pass step inputs to specialized sub-agent.
-2. Sub-agent returns structured output with status and summary.
-3. Orchestrator validates required outputs.
-4. If criteria not met → trigger failure policy.
+1. Pass step inputs to the tool (per the tool object’s contract).
+2. Tool returns a structured output (blob); a verifier checks it against the step’s contract requirements and produces a verification result (booleans + success).
+3. Orchestrator uses the verification result to decide whether required outputs are satisfied.
+4. If criteria not met → trigger failure policy (e.g. supply ON_FAILURE.md to the agent for recovery).
 5. Only after successful discovery steps can action steps execute.
 
-Action steps (e.g., calendar creation) are **gated by validated structured data**.
+Action steps (e.g., calendar creation) are **gated by validated verification results** (and any needed data from the tool output).
 
 ---
 
@@ -133,9 +133,11 @@ Replanning is **explicit**.
 
 Triggered when:
 
-- A step fails
+- A step fails (verification result is not satisfied)
 - Required outputs are missing
 - Ambiguity cannot be resolved automatically
+
+When a tool fails, the orchestrator supplies that tool’s **ON_FAILURE.md** to the agent so the agent can choose recovery (retry, escalate to parent, try another sub-tool). If recovery is not possible, replanning is triggered.
 
 Replanner receives:
 
@@ -158,6 +160,95 @@ To ensure local 70B feasibility:
 - State is stored externally and re-injected minimally
 
 The system avoids unbounded context growth.
+
+---
+
+### 8. Tool Objects and Contracts
+
+Tools are represented as **tool objects**: a first-class **Contract** plus agent-facing prompts and optional sub-tools. The contract defines what must be verified for a step to succeed; the actual tool output can be a large blob that is then checked against the contract.
+
+#### Tool object structure
+
+Tools form a **linked tree of nodes**: each tool has an optional **parent** and a list of **children** (sub_tools). You define the tree by creating nodes and linking them via `parent=` or `children=` (no separate “build tree” step beyond that). Compiling contracts is done by calling `compile_contract()` on the root once; it recurses so every node gets its contract set.
+
+Each tool object bundles:
+
+- **id**, **name**, **description** — Identifier and human-facing label and summary.
+- **Contract** — A first-class object with two parts (see below). Used for validation, verification, and hierarchy.
+- **CAPABILITY.md** — Agent-facing prompt: what the tool does, when to use it, how to call it.
+- **ON_FAILURE.md** — Agent-facing prompt: what the agent should do when this tool fails (e.g. retry with a different query, escalate to parent, try another sub-tool such as email).
+- **parent**, **children** (sub_tools) — Optional parent and list of child tool objects whose contracts extend the parent’s (e.g. search → email, documents).
+
+#### Tool directory structure (enforced)
+
+Every tool and sub-tool lives in its own directory with a fixed layout. This structure is **enforced** under `src/tools` (validation runs when loading the tool tree).
+
+Paths and relationships are **inferred from the file structure**: you never pass `capability_md_path`, `on_failure_md_path`, `parent`, or `children` explicitly. The loader discovers tool directories, infers each tool’s id (path relative to the tools root), CAPABILITY.md and ON_FAILURE.md paths (same directory as `tool.py`), and parent/children from the directory hierarchy. Each `tool.py` must define **NAME** and **DESCRIPTION** (module-level constants); the loader uses those when creating the tool instance.
+
+Each tool directory must contain:
+
+- **Sub-tool directories** (zero or more), each of which is itself a tool directory with the same layout
+- **CAPABILITY.md**
+- **ON_FAILURE.md**
+- **tool.py**
+
+Example for the search tool and its sub-tools:
+
+```
+src/tools/search/
+  email/
+    CAPABILITY.md
+    ON_FAILURE.md
+    tool.py
+  documents/
+    CAPABILITY.md
+    ON_FAILURE.md
+    tool.py
+  CAPABILITY.md
+  ON_FAILURE.md
+  tool.py
+```
+
+So each sub-tool has its own `tool.py` (and CAPABILITY.md, ON_FAILURE.md). The loader wires parent and children from the directory tree. Adding a new sub-tool means adding a new directory with those three files and defining NAME, DESCRIPTION, and the tool class in `tool.py`; no changes are required in the parent's `tool.py`.
+
+#### Contract: tool_defined and plan_defined
+
+The **Contract** is split into two parts:
+
+- **tool_defined** (default) — The fixed input/output shape for this tool, expressed as JSON Schema. Defines the structure of the blob the tool returns and the inputs it accepts. Sub-tools extend the parent’s tool_defined (e.g. notes add file_path, note_name, line_numbers; email add email_name, timestamp, sender).
+- **plan_defined** (requirements) — What must be satisfied for this step, supplied at runtime from the plan (e.g. required_findings, search criteria). The planner defines *what* must be found; the tool_defined describes *how* the tool is invoked and the shape of results.
+
+So: one tool = one Contract (with tool_defined + plan_defined) + CAPABILITY.md + ON_FAILURE.md + optional sub-tools.
+
+#### Contract hierarchy via inheritance (no merge)
+
+Sub-tools **implement the parent** by extending the contract’s schema, not by merging at runtime. The hierarchy is defined in code: base → search → notes / email. Each sub-tool’s output schema is a **strict extension** of the parent’s (e.g. same required fields plus additional properties). When registering a sub-tool, the system checks that the child’s schema is compatible with the parent’s (e.g. via subclass or JSON Schema compatibility). There is no “merge with parent” step at execution time.
+
+#### JSON structures for results
+
+Tool inputs and outputs use **JSON-serializable structures** (dicts and lists) so the same format works across all tools and can be implemented in any runtime (Python, over HTTP, in logs). Input and output shape are described with JSON Schema. The orchestrator and verifier consume these structures directly.
+
+#### Tool output vs contract requirements vs verification result
+
+There is an important distinction between what the tool returns and what the contract requires:
+
+| Concept | Meaning |
+|--------|--------|
+| **Tool output** | The full blob the tool actually returns (e.g. many findings, snippets, metadata). Can be large and tool-specific. |
+| **Contract requirements** | The minimal set of things that must be *verified* for the step to succeed. Defined as a list of criteria (e.g. “departure date found”, “flight number found”) — a checklist, not the values themselves. |
+| **Verification result** | The result of checking the blob against the contract: **one boolean per requirement** plus an overall `success`. Produced by a **verifier** (e.g. another LLM or deterministic logic). This is what the orchestrator uses for control flow. |
+
+So: the tool may return a ton of information, but the **contract** only specifies what must be confirmed (the requirements). A verifier (e.g. an LLM given the blob and the list of requirements) answers “was each requirement met?” with booleans. The orchestrator then uses that verification result — not the raw blob — to decide success, trigger ON_FAILURE, or allow the next step. The contract requirements are thus booleans (satisfied or not), not the actual values in the blob.
+
+#### Verification step: one agent, one prompt
+
+Verification is **not** a tool (the planner does not schedule a “verify” step). The orchestrator runs verification automatically after each tool call. The design is to **start with one verification agent** and a single prompt:
+
+- The verifier receives the **tool output** (blob) and the **contract** (e.g. the list of requirement labels from plan_defined).
+- It returns a **verification result**: one boolean per requirement plus overall `success`, in a structured form (e.g. JSON).
+- Its instructions live in a single **.md file** (e.g. `VERIFICATION.md`) that describes this role: given output and contract requirements, produce the booleans. The system can later add per-tool verification prompts if needed.
+
+The verification agent lives in the **execution layer**, not under tools. For example: `src/execution/verification/` with a verifier module (e.g. `verifier.py`) that implements `verify(tool_output, contract) -> VerificationResult`, and a prompt file (e.g. `VERIFICATION.md`) that the verifier loads and passes to the LLM. The orchestrator calls the execution layer to run the tool and then the verifier; it never invokes the verifier as a capability primitive.
 
 ---
 
@@ -220,9 +311,9 @@ It does not require unbounded autonomy to be agentic.
 
 **Mitigation strategies:**
 
-- Typed outputs
-- Deterministic validation
-- Explicit ambiguity states
+- Contract-based verification (requirements → booleans; verifier checks tool output)
+- JSON-serializable tool outputs and schemas
+- Explicit ambiguity states and ON_FAILURE prompts for agent recovery
 - Structured replanning
 - Strong logging
 
