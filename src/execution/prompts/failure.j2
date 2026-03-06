@@ -1,0 +1,13 @@
+{# Generic failure prompt: go up / try again / ask the user. #}
+{# Context: error_message, failed_step, can_go_up, tool_name, (optional) siblings #}
+
+The tool **{{ tool_name }}** failed at {{ failed_step }}.
+{% if error_message %}Error: {{ error_message }}{% endif %}
+
+Choose one of the following:
+
+1. **Go up a level** — Return to the parent tool (e.g. try another sub-tool or escalate).
+2. **Try again** — Retry the same tool, possibly with different input.
+3. **Ask the user** — Hand back to the user for clarification, input, or escalation.
+
+Respond with your choice (go up, try again, or ask the user).

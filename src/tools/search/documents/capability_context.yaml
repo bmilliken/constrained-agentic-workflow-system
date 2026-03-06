@@ -1,0 +1,4 @@
+name: Documents Search
+description: Search in documents.
+usage_notes: "Search in your documents by query. Returns findings per file with file_path, note_name, and matches (term, snippet, line_numbers)."
+when_to_use: "Use when the user wants to search notes, documents, or files."

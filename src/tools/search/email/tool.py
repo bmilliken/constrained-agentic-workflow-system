@@ -1,13 +1,6 @@
-# Email search sub-tool: input (query), output (findings with email_name, timestamp, sender).
+# Email search: own input/output schema and run. No hierarchy; no subclass.
 
-from __future__ import annotations
-
-from ...core import Contract, PlanDefined, ToolDefined, ToolObject
-
-NAME = "Email Search"
-DESCRIPTION = "Search in email."
-
-EMAIL_INPUT_SCHEMA: dict = {
+INPUT_SCHEMA: dict = {
     "type": "object",
     "required": ["query"],
     "properties": {
@@ -16,7 +9,7 @@ EMAIL_INPUT_SCHEMA: dict = {
     "additionalProperties": False,
 }
 
-EMAIL_OUTPUT_SCHEMA: dict = {
+OUTPUT_SCHEMA: dict = {
     "type": "object",
     "properties": {
         "findings": {
@@ -38,15 +31,8 @@ EMAIL_OUTPUT_SCHEMA: dict = {
 }
 
 
-class EmailSearchToolObject(ToolObject):
-    """Email search sub-tool. Input: query. Output: findings with email_name, timestamp, sender."""
-
-    def append_to_contract(self, parent_contract: Contract) -> Contract:
-        email_tool_defined = ToolDefined(
-            input_schema=EMAIL_INPUT_SCHEMA,
-            output_schema=EMAIL_OUTPUT_SCHEMA,
-        )
-        return parent_contract.extend(
-            tool_defined_delta=email_tool_defined,
-            plan_defined_delta=PlanDefined(requirements=[]),
-        )
+def run(input: dict) -> dict:
+    """Execute email search. Input must match INPUT_SCHEMA; output matches OUTPUT_SCHEMA."""
+    # Stub: real implementation would call email search backend
+    _ = input.get("query", "")
+    return {"findings": []}

@@ -1,0 +1,4 @@
+name: Email Search
+description: Search in email.
+usage_notes: "Search in email by query. Returns findings with term, snippet, email_name, timestamp, and sender."
+when_to_use: "Use when the user wants to search or find something in their email."

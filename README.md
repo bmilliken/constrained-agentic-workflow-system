@@ -73,11 +73,11 @@ Markdown is never the execution authority.
 
 ### 3. Capability Primitives (Not Task Workflows)
 
-The system exposes **composable primitives** as **tool objects** (see §8): each has a contract, CAPABILITY.md, ON_FAILURE.md, and optionally sub-tools.
+The system exposes **composable primitives** as **tools** (see §8): each has a contract (input/output schema) and a run function. Agent-facing prompts are Jinja templates in `src/execution/prompts/` (e.g. leaf, failure).
 
 **Examples of capability primitives:**
 
-- `search(source, query)` — with sub-tools such as notes search, email search
+- `search(source, query)` — e.g. email search, documents search
 - `extract_structured_data(schema, text)`
 - `resolve_ambiguity(options)`
 - `create_calendar_event(fields)`
@@ -99,7 +99,7 @@ Each step is executed sequentially.
 1. Pass step inputs to the tool (per the tool object’s contract).
 2. Tool returns a structured output (blob); a verifier checks it against the step’s contract requirements and produces a verification result (booleans + success).
 3. Orchestrator uses the verification result to decide whether required outputs are satisfied.
-4. If criteria not met → trigger failure policy (e.g. supply the generic ON_FAILURE prompt so the agent can choose go up a level, try again, or exit).
+4. If criteria not met → trigger failure policy (e.g. supply the failure prompt, rendered from `failure.j2`, so the agent can choose go up a level, try again, or ask the user).
 5. Only after successful discovery steps can action steps execute.
 
 Action steps (e.g., calendar creation) are **gated by validated verification results** (and any needed data from the tool output).
@@ -137,7 +137,7 @@ Triggered when:
 - Required outputs are missing
 - Ambiguity cannot be resolved automatically
 
-When a tool fails, the orchestrator supplies the **generic ON_FAILURE** prompt so the agent can choose: go up a level, try again, or exit. If recovery is not possible (e.g. agent chooses exit or max retries), replanning may be triggered.
+When a tool fails, the orchestrator supplies the **failure prompt** (rendered from `failure.j2`) so the agent can choose: go up a level, try again, or ask the user. If recovery is not possible (e.g. agent chooses ask the user or max retries), replanning may be triggered.
 
 Replanner receives:
 
@@ -163,76 +163,55 @@ The system avoids unbounded context growth.
 
 ---
 
-### 8. Tool Objects and Contracts
+### 8. Tools and Contracts
 
-Tools are represented as **tool objects**: a first-class **Contract** plus agent-facing prompts and optional sub-tools. The contract defines what must be verified for a step to succeed; the actual tool output can be a large blob that is then checked against the contract.
+There is a single **Tool** type: identity, config, input/output schema, and **run**. The loader returns a **flat list** of tools (no hierarchy). The contract defines what must be verified for a step to succeed; the actual tool output can be a large blob that is then checked against the contract.
 
-#### Tool object structure
+#### Tool structure
 
-Tools form a **linked tree of nodes**: each tool has an optional **parent** and a list of **children** (sub_tools). You define the tree by creating nodes and linking them via `parent=` or `children=` (no separate “build tree” step beyond that). Compiling contracts is done by calling `compile_contract()` on the root once; it recurses so every node gets its contract set.
-
-Each tool object bundles:
-
-- **id**, **name**, **description** — Identifier and human-facing label and summary.
-- **Contract** — A first-class object with two parts (see below). Used for validation, verification, and hierarchy.
-- **CAPABILITY.md** — Agent-facing prompt: what the tool does, when to use it, how to call it.
-- **ON_FAILURE.md** — **Generic** (system-wide) agent-facing prompt used on any tool failure. It prompts the agent to choose one of: **go up a level**, **try again**, or **exit**. The orchestrator supplies this same ON_FAILURE prompt after any failed step; it is not tool-specific.
-- **parent**, **children** (sub_tools) — Optional parent and list of child tool objects whose contracts extend the parent’s (e.g. search → email, documents).
-
-#### Tool directory structure (enforced)
-
-Every tool and sub-tool lives in its own directory with a fixed layout. This structure is **enforced** under `src/tools` (validation runs when loading the tool tree).
-
-Paths and relationships are **inferred from the file structure**: you never pass `capability_md_path`, `on_failure_md_path`, `parent`, or `children` explicitly. The loader discovers tool directories, infers each tool’s id (path relative to the tools root), CAPABILITY.md and ON_FAILURE.md paths (same directory as `tool.py`), and parent/children from the directory hierarchy. Each `tool.py` must define **NAME** and **DESCRIPTION** (module-level constants); the loader uses those when creating the tool instance.
-
-Each tool directory must contain:
-
-- **Sub-tool directories** (zero or more), each of which is itself a tool directory with the same layout
-- **CAPABILITY.md**
-- **ON_FAILURE.md** — Content is **generic** (same for all tools): prompts for go up a level, try again, or exit. The system may use one shared file or one copy per directory with identical content.
-- **tool.py**
-
-Example for the search tool and its sub-tools:
+Each **Tool** has: **id**, **name**, **description** (from config); **config** (capability_context.yaml); **input_schema**, **output_schema** (JSON Schema); **run(input) -> dict**; **contract** (set at load time). Agent-facing prompts are shared Jinja templates (e.g. leaf.j2, failure.j2). A **tool directory** has **tool.py** (INPUT_SCHEMA, OUTPUT_SCHEMA, run) and **capability_context.yaml** (name, description, usage_notes, when_to_use). The loader recursively finds all such directories and returns a flat list; names must be unique. Example layout:
 
 ```
-src/tools/search/
-  email/
-    CAPABILITY.md
-    ON_FAILURE.md
-    tool.py
-  documents/
-    CAPABILITY.md
-    ON_FAILURE.md
-    tool.py
-  CAPABILITY.md
-  ON_FAILURE.md
+src/tools/search/email/
   tool.py
+  capability_context.yaml
+src/tools/search/documents/
+  tool.py
+  capability_context.yaml
 ```
-
-So each sub-tool has its own `tool.py` (and CAPABILITY.md, ON_FAILURE.md). The loader wires parent and children from the directory tree. Adding a new sub-tool means adding a new directory with those three files and defining NAME, DESCRIPTION, and the tool class in `tool.py`; no changes are required in the parent's `tool.py`.
 
 #### On failure: generic ON_FAILURE prompt
 
 When a tool fails, the orchestrator supplies the **generic ON_FAILURE** prompt (one system-wide prompt, not per-tool). It asks the agent to choose:
 
-- **Go up a level** — Return to the parent tool (e.g. to try another sub-tool or escalate).
+- **Go back** — Return to the previous step or escalate.
 - **Try again** — Retry the same tool, possibly with different input.
-- **Exit** — Abort or hand back to the user.
+- **Ask the user** — Hand back to the user for clarification, input, or escalation.
 
 So recovery and movement on failure are handled by this single generic ON_FAILURE prompt; no tool-specific failure text is required.
+
+#### Prompts as Jinja templates (high level)
+
+All agent-facing prompts are **Jinja templates** rendered at runtime with context (e.g. tools, goal, conversation, error details). The system uses two prompt types:
+
+- **Leaf/capability prompt** — Used when the agent is at a tool that calls a function.
+
+- **ON_FAILURE prompt** — Used after any tool failure. A single generic template; context supplies error message and failed step. It asks the agent to choose: go back, try again, or ask the user. User contact is only offered here.
+
+Template and context details (exact variables, file layout) are defined when implementing the execution layer; this section only fixes the roles of the two prompt types.
 
 #### Contract: tool_defined and plan_defined
 
 The **Contract** is split into two parts:
 
-- **tool_defined** (default) — The fixed input/output shape for this tool, expressed as JSON Schema. Defines the structure of the blob the tool returns and the inputs it accepts. Sub-tools extend the parent’s tool_defined (e.g. notes add file_path, note_name, line_numbers; email add email_name, timestamp, sender).
+- **tool_defined** (default) — The fixed input/output shape for this tool, expressed as JSON Schema. Defines the structure of the blob the tool returns and the inputs it accepts. Each tool defines its own schema fully (no merging).
 - **plan_defined** (requirements) — What must be satisfied for this step, supplied at runtime from the plan (e.g. required_findings, search criteria). The planner defines *what* must be found; the tool_defined describes *how* the tool is invoked and the shape of results.
 
-So: one tool = one Contract (with tool_defined + plan_defined) + CAPABILITY.md + optional sub-tools; the system uses a generic ON_FAILURE prompt (go up / try again / exit) on any failure.
+So: one tool = one Contract (tool_defined + plan_defined) + capability_context.yaml + run; the system uses a generic ON_FAILURE prompt (go back / try again / ask the user) on any failure.
 
-#### Contract hierarchy via inheritance (no merge)
+#### Tool schema (no hierarchy)
 
-Sub-tools **implement the parent** by extending the contract’s schema, not by merging at runtime. The hierarchy is defined in code: base → search → notes / email. Each sub-tool’s output schema is a **strict extension** of the parent’s (e.g. same required fields plus additional properties). When registering a sub-tool, the system checks that the child’s schema is compatible with the parent’s (e.g. via subclass or JSON Schema compatibility). There is no “merge with parent” step at execution time.
+Each tool defines its **own** input and output schema in tool.py (INPUT_SCHEMA, OUTPUT_SCHEMA). There is no hierarchy or schema merging; the loader builds a flat list of tools.
 
 #### JSON structures for results
 
@@ -323,7 +302,7 @@ It does not require unbounded autonomy to be agentic.
 
 - Contract-based verification (requirements → booleans; verifier checks tool output)
 - JSON-serializable tool outputs and schemas
-- Explicit ambiguity states and generic ON_FAILURE prompt (go up / try again / exit) for agent recovery
+- Explicit ambiguity states and generic ON_FAILURE prompt (go up / try again / ask the user) for agent recovery
 - Structured replanning
 - Strong logging
 

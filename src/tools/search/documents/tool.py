@@ -1,14 +1,6 @@
-# Documents search sub-tool: input (query), output (one finding per file,
-# each with file_path, note_name, matches[]).
+# Documents search: own input/output schema and run. No hierarchy; no subclass.
 
-from __future__ import annotations
-
-from ...core import Contract, PlanDefined, ToolDefined, ToolObject
-
-NAME = "Documents Search"
-DESCRIPTION = "Search in documents."
-
-DOCUMENTS_INPUT_SCHEMA: dict = {
+INPUT_SCHEMA: dict = {
     "type": "object",
     "required": ["query"],
     "properties": {
@@ -17,9 +9,7 @@ DOCUMENTS_INPUT_SCHEMA: dict = {
     "additionalProperties": False,
 }
 
-# Output blob: query, success, findings. One finding per file; each file has
-# file_path, note_name, and matches[] (term, snippet, line_numbers per hit).
-DOCUMENTS_OUTPUT_SCHEMA: dict = {
+OUTPUT_SCHEMA: dict = {
     "type": "object",
     "required": ["query", "success", "findings"],
     "properties": {
@@ -40,10 +30,7 @@ DOCUMENTS_OUTPUT_SCHEMA: dict = {
                             "properties": {
                                 "term": {"type": "string"},
                                 "snippet": {"type": "string"},
-                                "line_numbers": {
-                                    "type": "array",
-                                    "items": {"type": "integer"},
-                                },
+                                "line_numbers": {"type": "array", "items": {"type": "integer"}},
                             },
                             "additionalProperties": True,
                         },
@@ -57,16 +44,8 @@ DOCUMENTS_OUTPUT_SCHEMA: dict = {
 }
 
 
-class DocumentsSearchToolObject(ToolObject):
-    """Documents search sub-tool. Input: query. Output: one finding per file
-    (file_path, note_name, matches with term/snippet/line_numbers)."""
-
-    def append_to_contract(self, parent_contract: Contract) -> Contract:
-        documents_tool_defined = ToolDefined(
-            input_schema=DOCUMENTS_INPUT_SCHEMA,
-            output_schema=DOCUMENTS_OUTPUT_SCHEMA,
-        )
-        return parent_contract.extend(
-            tool_defined_delta=documents_tool_defined,
-            plan_defined_delta=PlanDefined(requirements=[]),
-        )
+def run(input: dict) -> dict:
+    """Execute documents search. Input must match INPUT_SCHEMA; output matches OUTPUT_SCHEMA."""
+    # Stub: real implementation would call documents search backend
+    query = input.get("query", "")
+    return {"query": query, "success": True, "findings": []}

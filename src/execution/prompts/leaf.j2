@@ -1,0 +1,10 @@
+{# Leaf prompt: how to invoke this tool. Reusable template; per-tool content from capability_context. #}
+{# Context: tool_name, tool_id, usage_notes / capability_context (from per-leaf file), input_schema (or summary) #}
+
+You are at a leaf tool: **{{ tool_name }}** ({{ tool_id }}).
+
+{{ usage_notes | default(capability_context | default('Invoke this tool with the parameters below.')) }}
+
+{% if input_schema %}Input shape: {{ input_schema }}{% endif %}
+
+Respond with the parameters required to invoke this tool.
