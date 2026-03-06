@@ -11,7 +11,8 @@ if TYPE_CHECKING:
     from .tool import ToolObject
 
 REQUIRED_FILES = ("CAPABILITY.md", "ON_FAILURE.md", "tool.py")
-IGNORED_DIRECTORIES = frozenset(("__pycache__", ".git", ".ruff_cache"))
+# core/ is infrastructure (base ToolObject, contract, structure), not a loadable tool
+IGNORED_DIRECTORIES = frozenset(("__pycache__", ".git", ".ruff_cache", "core"))
 TOOL_MODULE_NAME = "tool"
 
 

@@ -1,5 +1,1 @@
-# Email search — on failure
-
-How to handle errors and failed contracts as they propagate up.
-
-(To be filled when implementing email search.)
+Use the system-wide generic ON_FAILURE prompt. See `src/execution/ON_FAILURE.md`.

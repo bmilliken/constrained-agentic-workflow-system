@@ -1,5 +1,5 @@
 # ON_FAILURE.md (convention)
 
-Each tool directory has an **ON_FAILURE.md** file. It is an **agent-facing prompt**: it describes what the agent should do when this tool fails (e.g. retry with a different input, escalate to the parent tool, or try another sub-tool). The orchestrator supplies it to the agent after a failed step so the agent can decide recovery.
+The system uses a **single generic ON_FAILURE prompt** for all tools. It lives at **`src/execution/ON_FAILURE.md`** and is supplied by the orchestrator after any failed step. It prompts the agent to choose: **go up a level**, **try again**, or **exit**.
 
-Keep it short. List clear options (retry, escalate, try sibling sub-tool, etc.).
+Each tool directory still contains an **ON_FAILURE.md** file for structure validation; its content is a stub that points to the generic prompt. Do not put tool-specific failure text here—use the generic prompt only.

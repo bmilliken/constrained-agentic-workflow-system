@@ -99,7 +99,7 @@ Each step is executed sequentially.
 1. Pass step inputs to the tool (per the tool object’s contract).
 2. Tool returns a structured output (blob); a verifier checks it against the step’s contract requirements and produces a verification result (booleans + success).
 3. Orchestrator uses the verification result to decide whether required outputs are satisfied.
-4. If criteria not met → trigger failure policy (e.g. supply ON_FAILURE.md to the agent for recovery).
+4. If criteria not met → trigger failure policy (e.g. supply the generic ON_FAILURE prompt so the agent can choose go up a level, try again, or exit).
 5. Only after successful discovery steps can action steps execute.
 
 Action steps (e.g., calendar creation) are **gated by validated verification results** (and any needed data from the tool output).
@@ -137,7 +137,7 @@ Triggered when:
 - Required outputs are missing
 - Ambiguity cannot be resolved automatically
 
-When a tool fails, the orchestrator supplies that tool’s **ON_FAILURE.md** to the agent so the agent can choose recovery (retry, escalate to parent, try another sub-tool). If recovery is not possible, replanning is triggered.
+When a tool fails, the orchestrator supplies the **generic ON_FAILURE** prompt so the agent can choose: go up a level, try again, or exit. If recovery is not possible (e.g. agent chooses exit or max retries), replanning may be triggered.
 
 Replanner receives:
 
@@ -176,7 +176,7 @@ Each tool object bundles:
 - **id**, **name**, **description** — Identifier and human-facing label and summary.
 - **Contract** — A first-class object with two parts (see below). Used for validation, verification, and hierarchy.
 - **CAPABILITY.md** — Agent-facing prompt: what the tool does, when to use it, how to call it.
-- **ON_FAILURE.md** — Agent-facing prompt: what the agent should do when this tool fails (e.g. retry with a different query, escalate to parent, try another sub-tool such as email).
+- **ON_FAILURE.md** — **Generic** (system-wide) agent-facing prompt used on any tool failure. It prompts the agent to choose one of: **go up a level**, **try again**, or **exit**. The orchestrator supplies this same ON_FAILURE prompt after any failed step; it is not tool-specific.
 - **parent**, **children** (sub_tools) — Optional parent and list of child tool objects whose contracts extend the parent’s (e.g. search → email, documents).
 
 #### Tool directory structure (enforced)
@@ -189,7 +189,7 @@ Each tool directory must contain:
 
 - **Sub-tool directories** (zero or more), each of which is itself a tool directory with the same layout
 - **CAPABILITY.md**
-- **ON_FAILURE.md**
+- **ON_FAILURE.md** — Content is **generic** (same for all tools): prompts for go up a level, try again, or exit. The system may use one shared file or one copy per directory with identical content.
 - **tool.py**
 
 Example for the search tool and its sub-tools:
@@ -211,6 +211,16 @@ src/tools/search/
 
 So each sub-tool has its own `tool.py` (and CAPABILITY.md, ON_FAILURE.md). The loader wires parent and children from the directory tree. Adding a new sub-tool means adding a new directory with those three files and defining NAME, DESCRIPTION, and the tool class in `tool.py`; no changes are required in the parent's `tool.py`.
 
+#### On failure: generic ON_FAILURE prompt
+
+When a tool fails, the orchestrator supplies the **generic ON_FAILURE** prompt (one system-wide prompt, not per-tool). It asks the agent to choose:
+
+- **Go up a level** — Return to the parent tool (e.g. to try another sub-tool or escalate).
+- **Try again** — Retry the same tool, possibly with different input.
+- **Exit** — Abort or hand back to the user.
+
+So recovery and movement on failure are handled by this single generic ON_FAILURE prompt; no tool-specific failure text is required.
+
 #### Contract: tool_defined and plan_defined
 
 The **Contract** is split into two parts:
@@ -218,7 +228,7 @@ The **Contract** is split into two parts:
 - **tool_defined** (default) — The fixed input/output shape for this tool, expressed as JSON Schema. Defines the structure of the blob the tool returns and the inputs it accepts. Sub-tools extend the parent’s tool_defined (e.g. notes add file_path, note_name, line_numbers; email add email_name, timestamp, sender).
 - **plan_defined** (requirements) — What must be satisfied for this step, supplied at runtime from the plan (e.g. required_findings, search criteria). The planner defines *what* must be found; the tool_defined describes *how* the tool is invoked and the shape of results.
 
-So: one tool = one Contract (with tool_defined + plan_defined) + CAPABILITY.md + ON_FAILURE.md + optional sub-tools.
+So: one tool = one Contract (with tool_defined + plan_defined) + CAPABILITY.md + optional sub-tools; the system uses a generic ON_FAILURE prompt (go up / try again / exit) on any failure.
 
 #### Contract hierarchy via inheritance (no merge)
 
@@ -313,7 +323,7 @@ It does not require unbounded autonomy to be agentic.
 
 - Contract-based verification (requirements → booleans; verifier checks tool output)
 - JSON-serializable tool outputs and schemas
-- Explicit ambiguity states and ON_FAILURE prompts for agent recovery
+- Explicit ambiguity states and generic ON_FAILURE prompt (go up / try again / exit) for agent recovery
 - Structured replanning
 - Strong logging
 
