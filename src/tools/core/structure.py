@@ -77,12 +77,20 @@ def _load_one_tool(dir_path: Path, tools_root: Path, package_prefix: str) -> Too
             sys.path.insert(0, str(parent_path))
         mod = importlib.import_module(module_name)
     input_schema, output_schema, run_fn = _get_schemas_and_run(mod)
+    format_log_invoked = getattr(mod, "format_log_invoked", None)
+    format_log_result = getattr(mod, "format_log_result", None)
+    if format_log_invoked is not None and not callable(format_log_invoked):
+        format_log_invoked = None
+    if format_log_result is not None and not callable(format_log_result):
+        format_log_result = None
     config["id"] = tool_id
     return Tool(
         input_schema=input_schema,
         output_schema=output_schema,
         run=run_fn,
         config=config,
+        format_log_invoked=format_log_invoked,
+        format_log_result=format_log_result,
     )
 
 

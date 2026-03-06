@@ -36,3 +36,16 @@ def run(input: dict) -> dict:
     # Stub: real implementation would call email search backend
     _ = input.get("query", "")
     return {"findings": []}
+
+
+def format_log_invoked(input: dict) -> str:
+    """One line for history when Email Search is invoked."""
+    q = input.get("query", "")
+    return f"Searched email for {q!r}."
+
+
+def format_log_result(output: dict) -> str:
+    """One line for history when Email Search returns."""
+    findings = output.get("findings") or []
+    n = len(findings)
+    return f"Found {n} message(s)."

@@ -1,0 +1,5 @@
+name: Search
+description: Search across email and documents. Choose a sub-tool to run a search.
+downstream:
+  - Email Search
+  - Documents Search

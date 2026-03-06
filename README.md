@@ -190,6 +190,18 @@ When a tool fails, the orchestrator supplies the **generic ON_FAILURE** prompt (
 
 So recovery and movement on failure are handled by this single generic ON_FAILURE prompt; no tool-specific failure text is required.
 
+#### Memory / logbook (history)
+
+The **logbook** records what has happened so far as short, natural-language lines. These lines are passed into the Jinja prompts as **history**, alongside the initial question and the plan. The LLM is not told they are a "log" or "branch/leaf"; it just sees what happened and what to do next.
+
+The orchestrator holds an in-memory `Logbook` and appends one line per event:
+
+- **Routing:** `logbook.append_branch(branch, direction, target_type, node, justification=None)` → line like "Chose Email Search. — user asked for flights". From `log_branch.j2`.
+- **Invocation/result:** `logbook.append_leaf(tool, input=..., output=..., justification=...)` → lines from the tool's `format_log_invoked` / `format_log_result` in **tool.py** (e.g. "Searched email for 'x'." / "Found 3 message(s).").
+- **Failure/recovery:** `logbook.append_failure(node, context, error_summary, action, justification=None)` → line like "Email Search failed: timeout. → retry". From `log_failure.j2`.
+
+When rendering prompts (leaf.j2, failure.j2), pass **`history=logbook.recent(20)`** so the template gets the last 20 lines. The templates render `{{ history }}` with no "log" label; the model just sees the story and the instruction (what to do).
+
 #### Prompts as Jinja templates (high level)
 
 All agent-facing prompts are **Jinja templates** rendered at runtime with context (e.g. tools, goal, conversation, error details). The system uses two prompt types:

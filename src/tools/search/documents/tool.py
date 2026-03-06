@@ -49,3 +49,17 @@ def run(input: dict) -> dict:
     # Stub: real implementation would call documents search backend
     query = input.get("query", "")
     return {"query": query, "success": True, "findings": []}
+
+
+def format_log_invoked(input: dict) -> str:
+    """One line for history when Documents Search is invoked."""
+    q = input.get("query", "")
+    return f"Searched documents for {q!r}."
+
+
+def format_log_result(output: dict) -> str:
+    """One line for history when Documents Search returns."""
+    findings = output.get("findings") or []
+    n_files = len(findings)
+    n_hits = sum(len(f.get("matches") or []) for f in findings)
+    return f"Found {n_files} file(s), {n_hits} hit(s)."
