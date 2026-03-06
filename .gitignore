@@ -2,3 +2,5 @@
 !/data/databases/README
 /data/documents/*
 !/data/documents/README
+
+UNKNOWN.egg-info
