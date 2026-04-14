@@ -1,0 +1,18 @@
+name: Line Range
+description: Extract a range of lines from a file by line numbers.
+usage_notes: "Give file path and start/end line numbers (1-indexed). Returns those lines with numbers."
+when_to_use: "User wants to read specific lines from a file (e.g. lines 10–20)."
+input_guidance: |
+  file_path: path to the file.
+  start_line: first line to include (1-indexed).
+  end_line: last line to include (1-indexed).
+parameters:
+  - name: file_path
+    type: string
+    description: Path to the file.
+  - name: start_line
+    type: integer
+    description: First line to include (1-indexed).
+  - name: end_line
+    type: integer
+    description: Last line to include (1-indexed).

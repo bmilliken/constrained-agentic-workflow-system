@@ -1,0 +1,5 @@
+name: Search
+description: Pick email or documents to search.
+downstream:
+  - Email Search
+  - Documents Search

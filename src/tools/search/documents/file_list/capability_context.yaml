@@ -1,0 +1,14 @@
+name: File List
+description: Find files by name pattern or list directory contents.
+usage_notes: "Provide a glob pattern (e.g. *.md, **/*.py). Optionally set path as base directory. Returns file paths, names, sizes, and modification times."
+when_to_use: "User wants to find files by pattern or list what files exist in a directory."
+input_guidance: |
+  pattern: glob pattern like *.md or **/*.py.
+  path: optional base directory (default: current directory).
+parameters:
+  - name: pattern
+    type: string
+    description: Glob pattern (e.g. *.md, **/*.py).
+  - name: path
+    type: string
+    description: Optional base directory.

@@ -1,0 +1,7 @@
+/data/databases/*
+!/data/databases/README
+!/data/databases/*/
+/data/documents/*
+!/data/documents/README
+
+UNKNOWN.egg-info

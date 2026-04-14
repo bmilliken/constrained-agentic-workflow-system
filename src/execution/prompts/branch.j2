@@ -1,0 +1,15 @@
+{# Branch: choose one sub-tool. No prior context assumed. #}
+You are choosing which search tool to use.
+{% if history %}
+
+Prior steps:
+{{ history }}{% endif %}
+
+Branch: {{ tool_name }}
+{% if goal %}Goal:
+{{ goal }}{% endif %}
+
+Choose one (reply with tool name only):
+{% for child in children %}
+{{ child.name }} — {{ child.description }}
+{% endfor %}

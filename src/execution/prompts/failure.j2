@@ -1,0 +1,12 @@
+{# Failure: choose recovery. No prior context assumed. #}
+The last tool call failed. Choose how to recover.
+{% if history %}
+
+Prior steps:
+{{ history }}{% endif %}
+
+{{ tool_name }} failed (step: {{ failed_step }}).
+{% if error_message %}Error: {{ error_message }}{% endif %}
+
+Reply with exactly one:
+go back | try again | ask user

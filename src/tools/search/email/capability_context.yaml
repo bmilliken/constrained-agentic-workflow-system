@@ -1,0 +1,16 @@
+name: Email Search
+description: Search email by query.
+usage_notes: "Searches your email."
+when_to_use: "User wants to find something in email."
+input_guidance: |
+  Supports multiple terms (space-separated, matches all).
+  Examples:
+    "flight confirmation" — emails containing both words
+    "UA 1234" — specific flight number
+    "booking from:delta" — booking emails from Delta
+    "departure March 15" — departure on a specific date
+  Avoid: single common words like "the" or "email"
+parameters:
+  - name: query
+    type: string
+    description: Search terms (space-separated, matches all).
