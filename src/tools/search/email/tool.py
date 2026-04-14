@@ -11,7 +11,9 @@ INPUT_SCHEMA: dict = {
 
 OUTPUT_SCHEMA: dict = {
     "type": "object",
+    "required": ["success", "findings"],
     "properties": {
+        "success": {"type": "boolean"},
         "findings": {
             "type": "array",
             "items": {
@@ -35,7 +37,7 @@ def run(input: dict) -> dict:
     """Execute email search. Input must match INPUT_SCHEMA; output matches OUTPUT_SCHEMA."""
     # Stub: real implementation would call email search backend
     _ = input.get("query", "")
-    return {"findings": []}
+    return {"success": True, "findings": []}
 
 
 def format_log_invoked(input: dict) -> str:

@@ -1,8 +1,23 @@
-{# Leaf prompt: what to do. Context: tool_name, usage_notes, input_schema, optional history (log lines). #}
-{% if history %}{{ history }}
+{# Leaf: provide input parameters. No prior context assumed. #}
+You are providing input parameters for the {{ tool_name }} tool.
+{% if history %}
 
-{% endif %}{{ usage_notes | default(capability_context | default('Invoke with the parameters below.')) }}
+Prior steps:
+{{ history }}{% endif %}
+{% if goal %}
 
-{% if input_schema %}Input shape: {{ input_schema }}{% endif %}
+Goal:
+{{ goal }}{% endif %}
 
-Respond with the parameters required.
+Task: {{ task_description }}
+{% if input_guidance %}
+
+Query guidance:
+{{ input_guidance }}{% endif %}
+
+Parameters:
+{% for f in input_fields %}
+{{ f.name }} ({{ f.type }}){% if f.description %} — {{ f.description }}{% endif %}
+{% endfor %}
+
+Reply: one JSON object with the parameters above.

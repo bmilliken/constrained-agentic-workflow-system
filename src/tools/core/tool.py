@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .contract import Contract, PlanDefined, ToolDefined
-
 # Optional formatters for logbook: (input|output) -> str; leaf tool.py can define these.
 FormatLogInvoked = Callable[[dict[str, Any]], str]
 FormatLogResult = Callable[[dict[str, Any]], str]
@@ -33,13 +31,6 @@ class Tool:
         self.config = config
         self._format_log_invoked = format_log_invoked
         self._format_log_result = format_log_result
-        self.contract = Contract(
-            tool_defined=ToolDefined(
-                input_schema=dict(input_schema),
-                output_schema=dict(output_schema),
-            ),
-            plan_defined=PlanDefined(requirements=[]),
-        )
 
     def format_log_invoked(self, input: dict[str, Any]) -> str:
         """One line for logbook when this tool is invoked. Leaf tool.py may override via loader."""

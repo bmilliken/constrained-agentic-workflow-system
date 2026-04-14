@@ -253,6 +253,33 @@ The verification agent lives in the **execution layer**, not under tools. For ex
 
 ---
 
+## Roadmap: Scoped context, unified log, and findings
+
+We are working toward a model where **primary tools** (e.g. Search) maintain **scope-level context** and a **unified event log**, so that moves up and down the tool tree are recorded consistently and the LLM receives only the context it needs at each level.
+
+### Unified event log
+
+- **Single append-only log** of events. Each event has a type; **justification** is required on every **branch move** (going down into a child or back up to a parent). **Findings** are required when **leaving a leaf** (moving up from a tool after it has run).
+- Event types: `branch_move` (with justification), `leaf_invoked`, `leaf_result`, `leaf_exit` (with findings), `failure`. Justifications and findings are part of the log entries, not separate systems. The log is the one place to read “what happened,” “why we moved,” and “what we learned.”
+
+### Scope stack (scope-level context)
+
+- **Scope ≈ local variables.** Each node (branch or leaf) has a **scope frame**. Going **down** pushes a frame; going **up** pops it. Only **leaf** frames hold a **blob** (the full tool output); that blob is dropped when we pop. Branch frames hold only **contract_summary** (per-requirement summaries merged from children).
+- When we **leave a leaf**: we run a **findings** step (see below), append a `leaf_exit` log entry with those findings, **merge** the leaf’s per-requirement summaries into the parent frame’s `contract_summary`, then pop (and discard the blob). When we **leave a branch**: we append a `branch_move` with justification and pop. So the log never pops; the scope stack does, and only contract-level information is carried up.
+
+### Findings (J2 template)
+
+- When leaving a leaf, we need a **summary of findings** for the log and for merging into the parent’s contract summary. Findings are produced by a **Jinja2 template** that receives context: tool name, tool output as **JSON blob**, and contract requirements. The template is called (e.g. once per requirement) to produce **per-requirement summaries**; those are merged into the parent’s `contract_summary` and also formatted as a single string for the `leaf_exit` log entry. No LLM call for findings; the template is deterministic given the blob and contract.
+
+### Rules we enforce
+
+- **Moving between branches** (down or up) → always log with a **justification**.
+- **Moving up from a tool** → always log with **findings** (template-rendered from blob + contract).
+
+This keeps the log and scope model aligned: branch moves are justified; leaf exits are summarized. The orchestrator (when implemented) will use these primitives: structured log, scope stack, `advance_to_child` / `go_back`, and the findings template after each leaf run.
+
+---
+
 ## Example Use Case: Flight Discovery + Calendar Event
 
 **User request:**

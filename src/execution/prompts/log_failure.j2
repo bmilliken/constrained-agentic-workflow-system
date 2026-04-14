@@ -1,2 +1,1 @@
-{# History line: failure and recovery. Variables: node, context, error_summary, action, optional justification #}
-{{ node }} failed: {{ error_summary }}. → {{ action }}{% if justification %} — {{ justification }}{% endif %}
+{{ node }} failed: {{ error_summary }} → {{ action }}{% if justification %} ({{ justification }}){% endif %}

@@ -1,0 +1,7 @@
+name: Documents Search
+description: Search and read documents using grep, line extraction, file listing, or full file read.
+downstream:
+  - Grep Search
+  - Line Range
+  - File List
+  - File Read

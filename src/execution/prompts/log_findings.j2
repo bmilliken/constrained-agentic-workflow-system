@@ -1,0 +1,6 @@
+{# Per-requirement findings: one summary line for a single requirement given tool output (blob = JSON string). #}
+{% if blob and blob.strip() %}
+Tool {{ tool_name }} produced output relevant to "{{ requirement }}". See blob for details.
+{% else %}
+No output from {{ tool_name }} for "{{ requirement }}".
+{% endif %}

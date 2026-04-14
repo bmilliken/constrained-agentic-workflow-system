@@ -1,0 +1,14 @@
+name: File Read
+description: Read entire file content with optional line limit.
+usage_notes: "Provide file path; optionally set max_lines to truncate. Returns full or partial content and total line count."
+when_to_use: "User wants to read the full contents of a file."
+input_guidance: |
+  file_path: path to the file.
+  max_lines: optional; truncate output after this many lines.
+parameters:
+  - name: file_path
+    type: string
+    description: Path to the file.
+  - name: max_lines
+    type: integer
+    description: Optional maximum lines to return.

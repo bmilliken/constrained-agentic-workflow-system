@@ -1,13 +1,15 @@
-{# Branch (router) prompt: choose which sub-tool to enter. One template for all branch tools (any level). #}
-{# Context: children (list of {id, name, description}), tool_name, goal (optional) #}
+{# Branch: choose one sub-tool. No prior context assumed. #}
+You are choosing which search tool to use.
+{% if history %}
 
-You are at a branch: **{{ tool_name }}**.
-{% if goal %}Goal: {{ goal }}{% endif %}
+Prior steps:
+{{ history }}{% endif %}
 
-Choose one of the following sub-tools to enter:
+Branch: {{ tool_name }}
+{% if goal %}Goal:
+{{ goal }}{% endif %}
 
+Choose one (reply with tool name only):
 {% for child in children %}
-- **{{ child.id }}** — {{ child.name }}: {{ child.description }}
+{{ child.name }} — {{ child.description }}
 {% endfor %}
-
-Respond with the sub-tool id you want to use.

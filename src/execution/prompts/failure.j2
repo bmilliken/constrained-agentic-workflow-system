@@ -1,13 +1,12 @@
-{# Failure prompt: what to do next. Context: error_message, failed_step, tool_name, optional history. #}
-{% if history %}{{ history }}
+{# Failure: choose recovery. No prior context assumed. #}
+The last tool call failed. Choose how to recover.
+{% if history %}
 
-{% endif %}**{{ tool_name }}** failed at {{ failed_step }}.
+Prior steps:
+{{ history }}{% endif %}
+
+{{ tool_name }} failed (step: {{ failed_step }}).
 {% if error_message %}Error: {{ error_message }}{% endif %}
 
-Choose one:
-
-1. **Go back** — Escalate or try something else.
-2. **Try again** — Retry with different input.
-3. **Ask the user** — Hand back for clarification.
-
-Respond with your choice (go back, try again, or ask the user).
+Reply with exactly one:
+go back | try again | ask user
